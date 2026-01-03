@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School Management System</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#f3f4f6}
+header{background:#0f172a;color:#fff;padding:15px;text-align:center}
+.sidebar{width:230px;position:fixed;top:0;bottom:0;background:#1e293b;color:#fff;padding-top:70px}
+.sidebar button{display:block;width:100%;padding:12px;border:none;background:none;color:#fff;text-align:left;cursor:pointer}
+.sidebar button:hover{background:#334155}
+.main{margin-left:230px;padding:20px}
+.card{background:#fff;padding:15px;border-radius:8px;box-shadow:0 4px 8px rgba(0,0,0,.1);margin-bottom:20px}
+input,select{width:100%;padding:8px;margin:6px 0;border:1px solid #ccc;border-radius:6px}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{border:1px solid #ddd;padding:8px;text-align:left}
+th{background:#e5e7eb}
+button.action{background:#2563eb;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;margin-top:6px}
+button.action:hover{background:#1d4ed8}
+.hidden{display:none}
+.login-card{max-width:400px;margin:50px auto;padding:30px;background:#fff;border-radius:8px;box-shadow:0 4px 8px rgba(0,0,0,.1);}
+</style>
+</head>
+<body>
+
+<header><h2>School Management System</h2></header>
+
+<!-- LOGIN SCREEN -->
+<div id="login" class="login-card">
+  <h3>Admin Login</h3>
+  <input id="email" placeholder="Email" type="email">
+  <input id="password" placeholder="Password" type="password">
+  <button class="action" onclick="login()">Login</button>
+  <p id="loginMsg" style="color:red;"></p>
+</div>
+
+<!-- MAIN SYSTEM -->
+<div class="sidebar hidden" id="sidebar">
+  <button onclick="show('dashboard')">Dashboard</button>
+  <button onclick="show('students')">Students</button>
+  <button onclick="show('classes')">Classes</button>
+  <button onclick="show('attendance')">Attendance</button>
+  <button onclick="show('fees')">Fees</button>
+  <button onclick="show('results')">Results</button>
+  <button onclick="show('announcements')">Announcements</button>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<div class="main hidden" id="main">
+  <div id="dashboard" class="card">
+    <h3>Dashboard</h3>
+    <p>Manage all school operations here.</p>
+  </div>
+
+  <!-- STUDENTS -->
+  <div id="students" class="card hidden">
+    <h3>Students</h3>
+    <input id="sname" placeholder="Student Name">
+    <input id="sclass" placeholder="Class">
+    <input id="sparent" placeholder="Parent Name">
+    <button class="action" onclick="addStudent()">Add Student</button>
+    <table id="studentTable"><tr><th>Name</th><th>Class</th><th>Parent</th></tr></table>
+  </div>
+
+  <!-- CLASSES -->
+  <div id="classes" class="card hidden">
+    <h3>Classes</h3>
+    <input id="cname" placeholder="Class Name">
+    <button class="action" onclick="addClass()">Add Class</button>
+    <table id="classTable"><tr><th>Class</th></tr></table>
+  </div>
+
+  <!-- ATTENDANCE -->
+  <div id="attendance" class="card hidden">
+    <h3>Attendance</h3>
+    <input id="astudent" placeholder="Student Name">
+    <select id="astatus"><option>Present</option><option>Absent</option></select>
+    <button class="action" onclick="markAttendance()">Save Attendance</button>
+    <table id="attendanceTable"><tr><th>Student</th><th>Status</th><th>Date</th></tr></table>
+  </div>
+
+  <!-- FEES -->
+  <div id="fees" class="card hidden">
+    <h3>Fees</h3>
+    <input id="fstudent" placeholder="Student Name">
+    <input id="famount" type="number" placeholder="Amount Paid">
+    <button class="action" onclick="saveFee()">Record Fee</button>
+    <table id="feesTable"><tr><th>Student</th><th>Amount</th><th>Date</th></tr></table>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results" class="card hidden">
+    <h3>Results</h3>
+    <input id="rstudent" placeholder="Student Name">
+    <input id="rsubject" placeholder="Subject">
+    <input id="rmarks" type="number" placeholder="Marks">
+    <button class="action" onclick="saveResult()">Save Result</button>
+    <table id="resultsTable"><tr><th>Student</th><th>Subject</th><th>Marks</th></tr></table>
+  </div>
+
+  <!-- ANNOUNCEMENTS -->
+  <div id="announcements" class="card hidden">
+    <h3>Announcements</h3>
+    <input id="atitle" placeholder="Title">
+    <input id="amessage" placeholder="Message">
+    <button class="action" onclick="addAnnouncement()">Post Announcement</button>
+    <table id="announcementTable"><tr><th>Title</th><th>Message</th><th>Date</th></tr></table>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/appwrite@13.0.0"></script>
+<script>
+// ---------------- APPWRITE SETUP ----------------
+const client = new Appwrite.Client()
+  .setEndpoint('https://fra.cloud.appwrite.io/v1')
+  .setProject('695798a3000f822932c6'); // Project ID
+
+const account = new Appwrite.Account(client);
+const databases = new Appwrite.Databases(client);
+const DB = '6958ad1d000699231fbd'; // Database ID
+
+// ---------------- UTILITY ----------------
+function show(id){
+  document.querySelectorAll('.main .card').forEach(c=>c.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+// ---------------- AUTH ----------------
+function login(){
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+
+  account.createSession(email, password)
+    .then(res=>{
+      document.getElementById('login').classList.add('hidden');
+      document.getElementById('sidebar').classList.remove('hidden');
+      document.getElementById('main').classList.remove('hidden');
+      loadAll();
+    })
+    .catch(err=>{
+      console.error(err);
+      document.getElementById('loginMsg').innerText='Login failed. Check email/password.';
+    });
+}
+
+function logout(){
+  account.deleteSession('current')
+    .then(res=>{
+      location.reload();
+    });
+}
+
+// ---------------- STUDENTS ----------------
+function addStudent(){
+  databases.createDocument(DB,'student','unique()',{
+    name:sname.value,
+    class:sclass.value,
+    parent:sparent.value
+  }).then(res=>{
+    alert('Student added!');
+    loadStudents();
+    sname.value=''; sclass.value=''; sparent.value='';
+  }).catch(err=>console.error(err));
+}
+
+function loadStudents(){
+  databases.listDocuments(DB,'student').then(res=>{
+    studentTable.innerHTML='<tr><th>Name</th><th>Class</th><th>Parent</th></tr>';
+    res.documents.forEach(d=>{
+      studentTable.innerHTML+=`<tr><td>${d.name}</td><td>${d.class}</td><td>${d.parent}</td></tr>`;
+    });
+  });
+}
+
+// ---------------- CLASSES ----------------
+function addClass(){
+  databases.createDocument(DB,'classes','unique()',{name:cname.value})
+  .then(res=>{alert('Class added!'); loadClasses(); cname.value='';})
+  .catch(err=>console.error(err));
+}
+
+function loadClasses(){
+  databases.listDocuments(DB,'classes').then(res=>{
+    classTable.innerHTML='<tr><th>Class</th></tr>';
+    res.documents.forEach(d=>classTable.innerHTML+=`<tr><td>${d.name}</td></tr>`);
+  });
+}
+
+// ---------------- ATTENDANCE ----------------
+function markAttendance(){
+  databases.createDocument(DB,'attendance','unique()',{
+    student:astudent.value,
+    status:astatus.value,
+    date:new Date().toISOString()
+  }).then(res=>{alert('Attendance saved!'); loadAttendance(); astudent.value='';})
+  .catch(err=>console.error(err));
+}
+
+function loadAttendance(){
+  databases.listDocuments(DB,'attendance').then(res=>{
+    attendanceTable.innerHTML='<tr><th>Student</th><th>Status</th><th>Date</th></tr>';
+    res.documents.forEach(d=>{
+      attendanceTable.innerHTML+=`<tr><td>${d.student}</td><td>${d.status}</td><td>${new Date(d.date).toLocaleDateString()}</td></tr>`;
+    });
+  });
+}
+
+// ---------------- FEES ----------------
+function saveFee(){
+  databases.createDocument(DB,'payments','unique()',{
+    student:fstudent.value,
+    amount:Number(famount.value),
+    date:new Date().toISOString()
+  }).then(res=>{alert('Fee recorded!'); loadFees(); fstudent.value=''; famount.value='';})
+  .catch(err=>console.error(err));
+}
+
+function loadFees(){
+  databases.listDocuments(DB,'payments').then(res=>{
+    feesTable.innerHTML='<tr><th>Student</th><th>Amount</th><th>Date</th></tr>';
+    res.documents.forEach(d=>{
+      feesTable.innerHTML+=`<tr><td>${d.student}</td><td>${d.amount}</td><td>${new Date(d.date).toLocaleDateString()}</td></tr>`;
+    });
+  });
+}
+
+// ---------------- RESULTS ----------------
+function saveResult(){
+  databases.createDocument(DB,'results','unique()',{
+    student:rstudent.value,
+    subject:rsubject.value,
+    marks:Number(rmarks.value)
+  }).then(res=>{alert('Result saved!'); loadResults(); rstudent.value=''; rsubject.value=''; rmarks.value='';})
+  .catch(err=>console.error(err));
+}
+
+function loadResults(){
+  databases.listDocuments(DB,'results').then(res=>{
+    resultsTable.innerHTML='<tr><th>Student</th><th>Subject</th><th>Marks</th></tr>';
+    res.documents.forEach(d=>{
+      resultsTable.innerHTML+=`<tr><td>${d.student}</td><td>${d.subject}</td><td>${d.marks}</td></tr>`;
+    });
+  });
+}
+
+// ---------------- ANNOUNCEMENTS ----------------
+function addAnnouncement(){
+  databases.createDocument(DB,'announcements','unique()',{
+    title:atitle.value,
+    message:amessage.value,
+    date:new Date().toISOString()
+  }).then(res=>{alert('Announcement posted!'); loadAnnouncements(); atitle.value=''; amessage.value='';})
+  .catch(err=>console.error(err));
+}
+
+function loadAnnouncements(){
+  databases.listDocuments(DB,'announcements').then(res=>{
+    announcementTable.innerHTML='<tr><th>Title</th><th>Message</th><th>Date</th></tr>';
+    res.documents.forEach(d=>{
+      announcementTable.innerHTML+=`<tr><td>${d.title}</td><td>${d.message}</td><td>${new Date(d.date).toLocaleDateString()}</td></tr>`;
+    });
+  });
+}
+
+// ---------------- LOAD ALL ----------------
+function loadAll(){
+  loadStudents();
+  loadClasses();
+  loadAttendance();
+  loadFees();
+  loadResults();
+  loadAnnouncements();
+}
+</script>
+</body>
+</html>
